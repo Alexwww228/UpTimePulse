@@ -19,7 +19,7 @@ UptimePulse - кроссплатформенный ИТ-сервис монит�
 - `db` - PostgreSQL (хранение данных мониторинга и пользователей).
 
 Сценарий обработки запроса:
-1. Клиент обращается к `web` на `localhost:8000`.
+1. Клиент обращается к `web` на `localhost:8001`.
 2. Nginx отдает `/static` и `/media` напрямую, остальные запросы проксирует в `app`.
 3. Django обрабатывает запрос, обращается к PostgreSQL (`db`) и возвращает результат.
 
@@ -118,10 +118,10 @@ docker compose logs -f app web db
 ```
 
 Приложение доступно по адресу:
-`http://localhost:8000`
+`http://localhost:8001`
 
 Health endpoint:
-`http://localhost:8000/health/`
+`http://localhost:8001/health/`
 
 ## 5. Эксплуатационные команды
 
