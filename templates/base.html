@@ -1,0 +1,74 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UptimePulse</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="{% static 'styles.css' %}">
+    <script>
+        (function () {
+            try {
+                var stored = localStorage.getItem("theme");
+                if (stored === "light" || stored === "dark") {
+                    document.documentElement.setAttribute("data-theme", stored);
+                }
+            } catch (e) {}
+        })();
+    </script>
+</head>
+<body>
+    <div class="container">
+        <div class="nav">
+            <div class="nav__left">
+                <span class="nav__brand"><span class="nav__brand-dot"></span>UptimePulse</span>
+            {% if user.is_authenticated %}
+                <a class="btn btn-ghost" href="{% url 'dashboard' %}?view=personal">Дашборд</a>
+                <a class="btn btn-ghost" href="{% url 'asset_list' %}">Ресурсы</a>
+                <a class="btn btn-ghost" href="{% url 'profile' %}">Профиль</a>
+                <form class="nav__form" method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button class="btn btn-ghost" type="submit">Выход</button>
+                </form>
+            {% else %}
+                <a class="btn btn-ghost" href="{% url 'login' %}">Вход</a>
+                <a class="btn btn-ghost" href="{% url 'register' %}">Регистрация</a>
+            {% endif %}
+            </div>
+            <div class="nav__right">
+                <button class="btn btn-ghost" type="button" id="themeToggle" aria-label="Сменить тему">
+                    ◑ Тема
+                </button>
+            </div>
+        </div>
+        {% if messages %}
+            <div style="margin:12px 16px 0;display:grid;gap:6px;">
+            {% for message in messages %}
+                <div class="card" style="background:var(--accent-bg,#eff6ff);border-color:var(--accent);color:var(--accent);font-weight:600;margin:0;">{{ message }}</div>
+            {% endfor %}
+            </div>
+        {% endif %}
+        <div class="content">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+    <script>
+        (function () {
+            var btn = document.getElementById("themeToggle");
+            if (!btn) return;
+            function current() {
+                return document.documentElement.getAttribute("data-theme") || "light";
+            }
+            function setTheme(t) {
+                document.documentElement.setAttribute("data-theme", t);
+                try { localStorage.setItem("theme", t); } catch (e) {}
+            }
+            btn.addEventListener("click", function () {
+                setTheme(current() === "dark" ? "light" : "dark");
+            });
+        })();
+    </script>
+</body>
+</html>

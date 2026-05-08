@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Редактировать команду</h1>
+
+<form method="post" style="max-width:500px;">
+    {% csrf_token %}
+    {% if group_form.non_field_errors %}
+        <ul class="errorlist" style="margin-bottom:12px;">
+            {% for error in group_form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+    {% endif %}
+    <div class="form-field" style="margin-bottom:12px;">
+        <label for="{{ group_form.name.id_for_label }}">Название команды</label>
+        {{ group_form.name }}
+        {% if group_form.name.errors %}<ul class="errorlist">{% for e in group_form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    <div class="form-field" style="margin-bottom:18px;">
+        <label for="member-filter-edit">Поиск участников</label>
+        <input type="search" id="member-filter-edit" class="member-picker-filter" autocomplete="off" placeholder="Начните вводить логин или имя" style="margin-bottom:6px;">
+        <span class="member-picker-caption">Участники (кроме вас)</span>
+        {{ group_form.members }}
+        {% if group_form.members.errors %}<ul class="errorlist">{% for e in group_form.members.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+        <a class="btn btn-ghost" href="{% url 'profile' %}">Отмена</a>
+    </div>
+</form>
+
+<script>
+    (function () {
+        function bindCheckboxListFilter(inputId, listId) {
+            var input = document.getElementById(inputId);
+            var list = document.getElementById(listId);
+            if (!input || !list) return;
+            input.addEventListener("input", function () {
+                var q = input.value.toLowerCase().trim();
+                var items = list.querySelectorAll("li");
+                for (var i = 0; i < items.length; i++) {
+                    var li = items[i];
+                    li.style.display = !q || li.textContent.toLowerCase().indexOf(q) !== -1 ? "" : "none";
+                }
+            });
+        }
+        bindCheckboxListFilter("member-filter-edit", "{{ members_field_id }}");
+    })();
+</script>
+{% endblock %}

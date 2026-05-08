@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-page">
+    <h1>Регистрация</h1>
+    <p class="subtle" style="margin-left:0;margin-right:0;">Создайте аккаунт для мониторинга ваших сервисов</p>
+
+    <form method="post" enctype="multipart/form-data" style="padding:0;margin-top:16px;">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <ul class="errorlist" style="margin-bottom:12px;">
+                {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+
+        <div class="form-field" style="margin-bottom:12px;">
+            <label for="{{ form.username.id_for_label }}">Логин</label>
+            {{ form.username }}
+            {% if form.username.errors %}<ul class="errorlist">{% for e in form.username.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+        <div class="form-field" style="margin-bottom:12px;">
+            <label for="{{ form.email.id_for_label }}">Email</label>
+            {{ form.email }}
+            {% if form.email.errors %}<ul class="errorlist">{% for e in form.email.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+        <div class="form-field" style="margin-bottom:12px;">
+            <label for="{{ form.password1.id_for_label }}">Пароль</label>
+            {{ form.password1 }}
+            {% if form.password1.errors %}<ul class="errorlist">{% for e in form.password1.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+        <div class="form-field" style="margin-bottom:12px;">
+            <label for="{{ form.password2.id_for_label }}">Повтор пароля</label>
+            {{ form.password2 }}
+            {% if form.password2.errors %}<ul class="errorlist">{% for e in form.password2.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+        <div class="form-field" style="margin-bottom:12px;">
+            <label for="{{ form.role.id_for_label }}">Роль</label>
+            {{ form.role }}
+            {% if form.role.errors %}<ul class="errorlist">{% for e in form.role.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+        <div class="form-field" style="margin-bottom:18px;">
+            <label for="{{ form.avatar.id_for_label }}">Аватар <span style="color:var(--muted);font-weight:400;">(необязательно)</span></label>
+            {{ form.avatar }}
+            {% if form.avatar.errors %}<ul class="errorlist">{% for e in form.avatar.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+
+        <button class="btn btn-primary" type="submit" style="width:100%;justify-content:center;">Создать аккаунт</button>
+    </form>
+    <p style="margin:16px 0 0;text-align:center;font-size:13px;color:var(--muted);">
+        Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a>
+    </p>
+</div>
+{% endblock %}

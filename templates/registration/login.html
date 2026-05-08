@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="form-page">
+    <h1>Вход</h1>
+    <p class="subtle" style="margin-left:0;margin-right:0;">Войдите в свой аккаунт UptimePulse</p>
+
+    <form method="post" style="padding:0;margin-top:16px;">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <ul class="errorlist" style="margin-bottom:12px;">
+                {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        {% endif %}
+        <div class="form-field" style="margin-bottom:14px;">
+            <label for="{{ form.username.id_for_label }}">Логин</label>
+            {{ form.username }}
+            {% if form.username.errors %}<ul class="errorlist">{% for e in form.username.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+        <div class="form-field" style="margin-bottom:18px;">
+            <label for="{{ form.password.id_for_label }}">Пароль</label>
+            {{ form.password }}
+            {% if form.password.errors %}<ul class="errorlist">{% for e in form.password.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%;justify-content:center;">Войти</button>
+    </form>
+    <p style="margin:16px 0 0;text-align:center;font-size:13px;color:var(--muted);">
+        Нет аккаунта? <a href="{% url 'register' %}">Зарегистрироваться</a>
+    </p>
+</div>
+{% endblock %}

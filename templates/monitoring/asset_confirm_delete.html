@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Удалить ресурс</h1>
+<p>Вы уверены, что хотите удалить ресурс <strong>{{ asset.name }}</strong>?</p>
+<p class="subtle">Это действие необратимо. Все логи для этого ресурса будут удалены.</p>
+
+<form method="post" style="margin-top:18px;">
+    {% csrf_token %}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;padding:0 18px;">
+        <button class="btn btn-danger" type="submit">Да, удалить</button>
+        <a class="btn btn-ghost" href="{% url 'asset_list' %}">Отмена</a>
+    </div>
+</form>
+{% endblock %}

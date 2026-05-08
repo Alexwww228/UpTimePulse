@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+
+<form method="post" style="max-width:500px;">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+        <ul class="errorlist" style="margin-bottom:12px;">
+            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+    {% endif %}
+    <div class="form-field" style="margin-bottom:12px;">
+        <label for="{{ form.name.id_for_label }}">Название</label>
+        {{ form.name }}
+        {% if form.name.errors %}<ul class="errorlist">{% for e in form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    <div class="form-field" style="margin-bottom:12px;">
+        <label for="{{ form.url.id_for_label }}">URL</label>
+        {{ form.url }}
+        {% if form.url.errors %}<ul class="errorlist">{% for e in form.url.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    <div class="form-field" style="margin-bottom:18px;">
+        <label for="{{ form.check_interval_seconds.id_for_label }}">Интервал проверки (секунды)</label>
+        {{ form.check_interval_seconds }}
+        {% if form.check_interval_seconds.errors %}<ul class="errorlist">{% for e in form.check_interval_seconds.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+        <a class="btn btn-ghost" href="{% url 'asset_list' %}">Отмена</a>
+    </div>
+</form>
+{% endblock %}

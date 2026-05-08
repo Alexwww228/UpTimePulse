@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Ресурсы</h1>
+<p class="subtle">Все ваши сервисы под мониторингом</p>
+
+<div class="actions">
+    <a class="btn btn-primary" href="{% url 'asset_create' %}">+ Добавить ресурс</a>
+    <a class="btn btn-ghost" href="{% url 'dashboard' %}?view=personal">← Дашборд</a>
+</div>
+
+<div class="asset-grid">
+    {% for asset in assets %}
+    <article class="asset-card">
+        <form class="asset-card__toggle" method="post" action="{% url 'asset_toggle_monitoring' asset.id %}">
+            {% csrf_token %}
+            <button type="submit" class="asset-toggle {% if asset.is_active %}asset-toggle--on{% else %}asset-toggle--off{% endif %}" title="{% if asset.is_active %}Мониторинг включён{% else %}Мониторинг выключен{% endif %}">
+                {% if asset.is_active %}ON{% else %}OFF{% endif %}
+            </button>
+        </form>
+        <div class="asset-card__header">
+            <h3 class="asset-card__title">{{ asset.name }}</h3>
+            <div class="asset-card__badges">
+                {% if asset.status == "UP" %}
+                    <span class="badge badge--up">UP</span>
+                {% elif asset.status == "DOWN" %}
+                    <span class="badge badge--down">DOWN</span>
+                {% else %}
+                    <span class="badge badge--unknown">UNKNOWN</span>
+                {% endif %}
+            </div>
+        </div>
+        <p class="asset-card__url"><a href="{{ asset.url }}" target="_blank" rel="noopener noreferrer">{{ asset.url }}</a></p>
+        <div class="asset-card__stats">
+            <div><span>Интервал:</span> {{ asset.check_interval_seconds }} сек</div>
+            <div><span>Проверок:</span> {{ asset.checks_count }}</div>
+            <div><span>Ошибок:</span> {{ asset.error_count }}</div>
+        </div>
+        <div class="asset-card__actions">
+            <a class="btn" href="{% url 'asset_update' asset.id %}">Изменить</a>
+            <a class="btn btn-danger" href="{% url 'asset_delete' asset.id %}">Удалить</a>
+        </div>
+    </article>
+    {% empty %}
+    <div class="card" style="grid-column:1/-1;text-align:center;padding:32px 16px;">
+        <div style="font-size:32px;margin-bottom:8px;">📡</div>
+        <strong>Нет ресурсов</strong>
+        <p style="margin:6px 0 14px;color:var(--muted);">Добавьте первый сервис для мониторинга</p>
+        <a class="btn btn-primary" href="{% url 'asset_create' %}">+ Добавить ресурс</a>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Dashboard</h1>
+<p class="subtle">Данные обновляются автоматически каждые 15 секунд</p>
+
+<div class="dashboard-switch">
+    <a class="btn {% if dashboard_view_mode != 'team' %}btn-active{% endif %}" href="{% url 'dashboard' %}?view=personal&period={{ selected_period }}">Личный</a>
+    {% if is_team_dashboard_available %}
+        <a class="btn {% if dashboard_view_mode == 'team' %}btn-active{% endif %}" href="{% url 'dashboard' %}?view=team&period={{ selected_period }}{% if selected_group_id %}&group={{ selected_group_id }}{% endif %}">Командный</a>
+    {% endif %}
+</div>
+
+{% if dashboard_view_mode == 'team' and is_team_dashboard_available and not has_team_groups %}
+<p class="subtle" style="margin-top:8px;">Командный режим доступен, но у вас нет команд. Создайте команду в профиле или попросите добавить вас в существующую.</p>
+{% endif %}
+
+<div class="actions">
+    {% if user.profile.role == "Admin" or user.profile.role == "DevOps" %}
+    <form method="post" action="{% url 'run_scan' %}">
+        {% csrf_token %}
+        <button class="btn btn-primary" type="submit">▶ Проверить сейчас</button>
+    </form>
+    {% endif %}
+    <a class="btn btn-ghost" href="{% url 'export_logs_csv' %}?view={{ dashboard_view_mode }}&profile={{ selected_profile_id }}&group={{ selected_group_id }}">↓ Логи CSV</a>
+    <span id="live-indicator" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-left:4px;">
+        <span id="live-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);"></span>
+        <span id="live-status">ожидание...</span>
+    </span>
+</div>
+
+<form class="filters" method="get" action="{% url 'dashboard' %}">
+    <input type="hidden" name="view" value="{{ dashboard_view_mode }}">
+    {% if dashboard_view_mode == "team" and is_team_dashboard_available and has_team_groups %}
+    <div class="filters__field">
+        <div class="filters__label">Команда</div>
+        <select name="group" id="group">
+            {% for group in dashboard_groups %}
+                <option value="{{ group.id }}" {% if selected_group_id|stringformat:"s" == group.id|stringformat:"s" %}selected{% endif %}>{{ group.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="filters__field">
+        <div class="filters__label">Поиск участника</div>
+        <input type="search" id="profile_q" name="profile_q" value="{{ selected_profile_query }}" placeholder="Логин или имя" autocomplete="off">
+    </div>
+    <div class="filters__field">
+        <div class="filters__label">Участник</div>
+        <select name="profile" id="profile">
+            <option value="" {% if not selected_profile_id %}selected{% endif %}>Все участники</option>
+            {% for profile_user in team_profiles %}
+                <option value="{{ profile_user.id }}" {% if selected_profile_id|stringformat:"s" == profile_user.id|stringformat:"s" %}selected{% endif %}>
+                    {{ profile_user.username }}{% if profile_user.profile.display_name %} — {{ profile_user.profile.display_name }}{% endif %}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+    {% endif %}
+
+    <div class="filters__field">
+        <div class="filters__label">Ресурс</div>
+        <select name="asset" id="asset">
+            <option value="" {% if not selected_asset_id %}selected{% endif %}>Все</option>
+            {% for a in assets %}
+                <option value="{{ a.id }}" {% if selected_asset_id|stringformat:"s" == a.id|stringformat:"s" %}selected{% endif %}>{{ a.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="filters__field">
+        <div class="filters__label">Период</div>
+        <select name="period" id="period">
+            <option value="1h" {% if selected_period == "1h" %}selected{% endif %}>1 час</option>
+            <option value="6h" {% if selected_period == "6h" %}selected{% endif %}>6 часов</option>
+            <option value="24h" {% if selected_period == "24h" %}selected{% endif %}>24 часа</option>
+            <option value="7d" {% if selected_period == "7d" %}selected{% endif %}>7 дней</option>
+            <option value="30d" {% if selected_period == "30d" %}selected{% endif %}>30 дней</option>
+            <option value="all" {% if selected_period == "all" %}selected{% endif %}>Всё время</option>
+        </select>
+    </div>
+
+    <div class="filters__field" style="display:flex;flex-direction:column;justify-content:flex-end;gap:6px;">
+        <button class="btn" type="submit">Показать</button>
+        <a class="btn btn-ghost" href="{% url 'export_logs_csv' %}?view={{ dashboard_view_mode }}&profile={{ selected_profile_id }}&group={{ selected_group_id }}&asset={{ selected_asset_id }}&period={{ selected_period }}" style="font-size:12px;">↓ CSV по фильтру</a>
+    </div>
+</form>
+
+<div class="kpi" id="kpi-block">
+    <div class="kpi__item">
+        <div class="kpi__label">Ресурсов</div>
+        <div class="kpi__value" id="kpi-assets">{{ assets_count }}</div>
+    </div>
+    <div class="kpi__item">
+        <div class="kpi__label">Проверок</div>
+        <div class="kpi__value" id="kpi-checks">{{ total_checks }}</div>
+    </div>
+    <div class="kpi__item">
+        <div class="kpi__label">Uptime</div>
+        <div class="kpi__value {% if uptime_percent >= 99 %}kpi__value--up{% elif uptime_percent < 90 %}kpi__value--down{% endif %}" id="kpi-uptime">{{ uptime_percent }}%</div>
+    </div>
+    <div class="kpi__item">
+        <div class="kpi__label">Error rate</div>
+        <div class="kpi__value {% if error_rate_percent > 10 %}kpi__value--down{% endif %}" id="kpi-errrate">{{ error_rate_percent }}%</div>
+    </div>
+    <div class="kpi__item">
+        <div class="kpi__label">Avg response</div>
+        <div class="kpi__value" id="kpi-avgms">{{ avg_response_time_ms }}<span style="font-size:13px;font-weight:400;color:var(--muted);"> ms</span></div>
+    </div>
+</div>
+
+<h2>Метрики по ресурсам</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Ресурс</th>
+            <th>Статус</th>
+            <th>Последняя проверка</th>
+            <th>Следующая</th>
+            <th>Uptime %</th>
+            <th>Error %</th>
+            <th>Avg ms</th>
+        </tr>
+    </thead>
+    <tbody id="asset-stats-body">
+        {% for item in asset_stats %}
+        <tr data-asset-id="{{ item.asset.id }}">
+            <td style="font-weight:600;">{{ item.asset.name }}</td>
+            <td class="asset-status-cell">
+                {% if item.asset.status == "UP" %}
+                    <span class="badge badge--up">UP</span>
+                {% elif item.asset.status == "DOWN" %}
+                    <span class="badge badge--down">DOWN</span>
+                {% else %}
+                    <span class="badge badge--unknown">—</span>
+                {% endif %}
+            </td>
+            <td class="ts asset-last-checked">{% if item.asset.last_checked_at %}{{ item.asset.last_checked_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
+            <td class="ts">{% if item.next_check_at %}{{ item.next_check_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
+            <td>{{ item.uptime_percent }}</td>
+            <td>{{ item.error_rate_percent }}</td>
+            <td>{{ item.avg_response_time_ms }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" style="color:var(--muted);text-align:center;padding:20px;">Нет данных. Добавьте ресурс для мониторинга.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<h2>Последние проверки</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Ресурс</th>
+            <th>Результат</th>
+            <th>HTTP</th>
+            <th>Время (ms)</th>
+            <th>Когда</th>
+        </tr>
+    </thead>
+    <tbody id="recent-logs-body">
+        {% for log in recent_logs %}
+        <tr>
+            <td style="font-weight:600;">{{ log.asset.name }}</td>
+            <td>
+                {% if log.result %}
+                    <span class="badge badge--up">UP</span>
+                {% else %}
+                    <span class="badge badge--down">DOWN</span>
+                {% endif %}
+            </td>
+            <td class="ts">{{ log.response_code|default:"—" }}</td>
+            <td class="ts">{{ log.response_time_ms|default:"—" }}</td>
+            <td class="ts">{{ log.timestamp|date:"d.m.Y H:i:s" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px;">Логи отсутствуют.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<script>
+(function () {
+    var INTERVAL = 15000; // 15 seconds
+    var dot = document.getElementById("live-dot");
+    var status = document.getElementById("live-status");
+
+    // Build live URL from current page params
+    var params = new URLSearchParams(window.location.search);
+    var liveUrl = "{% url 'dashboard_live' %}?" + params.toString();
+
+    function badgeHTML(s) {
+        if (s === "UP") return '<span class="badge badge--up">UP</span>';
+        if (s === "DOWN") return '<span class="badge badge--down">DOWN</span>';
+        return '<span class="badge badge--unknown">—</span>';
+    }
+
+    function setIndicator(ok) {
+        if (ok) {
+            dot.style.background = "var(--success)";
+            var now = new Date();
+            status.textContent = "обновлено в " + now.toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+        } else {
+            dot.style.background = "var(--danger)";
+            status.textContent = "ошибка обновления";
+        }
+    }
+
+    function updateKPI(d) {
+        document.getElementById("kpi-assets").textContent = d.assets_count;
+        document.getElementById("kpi-checks").textContent = d.total_checks;
+
+        var uptimeEl = document.getElementById("kpi-uptime");
+        uptimeEl.textContent = d.uptime_percent + "%";
+        uptimeEl.className = "kpi__value" + (d.uptime_percent >= 99 ? " kpi__value--up" : d.uptime_percent < 90 ? " kpi__value--down" : "");
+
+        var errEl = document.getElementById("kpi-errrate");
+        errEl.textContent = d.error_rate_percent + "%";
+        errEl.className = "kpi__value" + (d.error_rate_percent > 10 ? " kpi__value--down" : "");
+
+        document.getElementById("kpi-avgms").innerHTML = d.avg_response_time_ms + '<span style="font-size:13px;font-weight:400;color:var(--muted);"> ms</span>';
+    }
+
+    function updateAssets(assets) {
+        var body = document.getElementById("asset-stats-body");
+        if (!body) return;
+        assets.forEach(function (a) {
+            var row = body.querySelector("tr[data-asset-id='" + a.id + "']");
+            if (!row) return;
+            var statusCell = row.querySelector(".asset-status-cell");
+            if (statusCell) statusCell.innerHTML = badgeHTML(a.status);
+            var lastCell = row.querySelector(".asset-last-checked");
+            if (lastCell) lastCell.textContent = a.last_checked_at || "—";
+        });
+    }
+
+    function updateLogs(logs) {
+        var body = document.getElementById("recent-logs-body");
+        if (!body || !logs.length) return;
+        var html = "";
+        logs.forEach(function (log) {
+            html += "<tr>" +
+                "<td style='font-weight:600;'>" + log.asset + "</td>" +
+                "<td>" + badgeHTML(log.result ? "UP" : "DOWN") + "</td>" +
+                "<td class='ts'>" + (log.response_code || "—") + "</td>" +
+                "<td class='ts'>" + (log.response_time_ms || "—") + "</td>" +
+                "<td class='ts'>" + log.timestamp + "</td>" +
+                "</tr>";
+        });
+        body.innerHTML = html;
+    }
+
+    function poll() {
+        fetch(liveUrl, {headers: {"X-Requested-With": "XMLHttpRequest"}})
+            .then(function (r) {
+                if (!r.ok) throw new Error("HTTP " + r.status);
+                return r.json();
+            })
+            .then(function (d) {
+                updateKPI(d);
+                updateAssets(d.assets);
+                updateLogs(d.recent_logs);
+                setIndicator(true);
+            })
+            .catch(function () {
+                setIndicator(false);
+            });
+    }
+
+    // Start polling after first render
+    setTimeout(function () {
+        poll();
+        setInterval(poll, INTERVAL);
+    }, INTERVAL);
+})();
+</script>
+{% endblock %}
