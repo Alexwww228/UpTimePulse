@@ -2,7 +2,7 @@
 
 {% block content %}
 <h1>Dashboard</h1>
-<p class="subtle">Данные обновляются автоматически каждые 15 секунд</p>
+<p class="subtle">Данные обновляются автоматически каждые 10 секунд</p>
 
 <div class="dashboard-switch">
     <a class="btn {% if dashboard_view_mode != 'team' %}btn-active{% endif %}" href="{% url 'dashboard' %}?view=personal&period={{ selected_period }}">Личный</a>
@@ -135,10 +135,10 @@
                 {% endif %}
             </td>
             <td class="ts asset-last-checked">{% if item.asset.last_checked_at %}{{ item.asset.last_checked_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
-            <td class="ts">{% if item.next_check_at %}{{ item.next_check_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
-            <td>{{ item.uptime_percent }}</td>
-            <td>{{ item.error_rate_percent }}</td>
-            <td>{{ item.avg_response_time_ms }}</td>
+            <td class="ts asset-next-checked">{% if item.next_check_at %}{{ item.next_check_at|date:"d.m.Y H:i" }}{% else %}—{% endif %}</td>
+            <td class="asset-uptime">{{ item.uptime_percent }}</td>
+            <td class="asset-errrate">{{ item.error_rate_percent }}</td>
+            <td class="asset-avgms">{{ item.avg_response_time_ms }}</td>
         </tr>
         {% empty %}
         <tr><td colspan="7" style="color:var(--muted);text-align:center;padding:20px;">Нет данных. Добавьте ресурс для мониторинга.</td></tr>
@@ -180,7 +180,7 @@
 
 <script>
 (function () {
-    var INTERVAL = 15000; // 15 seconds
+    var INTERVAL = 10000; // 10 seconds — matches scanner tick
     var dot = document.getElementById("live-dot");
     var status = document.getElementById("live-status");
 
@@ -220,6 +220,11 @@
         document.getElementById("kpi-avgms").innerHTML = d.avg_response_time_ms + '<span style="font-size:13px;font-weight:400;color:var(--muted);"> ms</span>';
     }
 
+    function setText(row, sel, val) {
+        var el = row.querySelector(sel);
+        if (el) el.textContent = (val === null || val === undefined) ? "—" : val;
+    }
+
     function updateAssets(assets) {
         var body = document.getElementById("asset-stats-body");
         if (!body) return;
@@ -228,8 +233,11 @@
             if (!row) return;
             var statusCell = row.querySelector(".asset-status-cell");
             if (statusCell) statusCell.innerHTML = badgeHTML(a.status);
-            var lastCell = row.querySelector(".asset-last-checked");
-            if (lastCell) lastCell.textContent = a.last_checked_at || "—";
+            setText(row, ".asset-last-checked", a.last_checked_at);
+            setText(row, ".asset-next-checked", a.next_check_at);
+            setText(row, ".asset-uptime", a.uptime_percent);
+            setText(row, ".asset-errrate", a.error_rate_percent);
+            setText(row, ".asset-avgms", a.avg_response_time_ms);
         });
     }
 
@@ -266,11 +274,9 @@
             });
     }
 
-    // Start polling after first render
-    setTimeout(function () {
-        poll();
-        setInterval(poll, INTERVAL);
-    }, INTERVAL);
+    // Start polling immediately, then on every tick
+    poll();
+    setInterval(poll, INTERVAL);
 })();
 </script>
 {% endblock %}

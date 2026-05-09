@@ -401,11 +401,21 @@ def dashboard_live_view(request):
 
     asset_list = []
     for asset in assets:
+        metrics = collect_asset_metrics(asset)
+        next_check_at = None
+        if asset.last_checked_at:
+            next_check_at = asset.last_checked_at + timezone.timedelta(
+                seconds=asset.check_interval_seconds
+            )
         asset_list.append({
             "id": asset.id,
             "name": asset.name,
             "status": asset.status,
             "last_checked_at": asset.last_checked_at.strftime("%d.%m.%Y %H:%M") if asset.last_checked_at else None,
+            "next_check_at": next_check_at.strftime("%d.%m.%Y %H:%M") if next_check_at else None,
+            "uptime_percent": metrics["uptime_percent"],
+            "error_rate_percent": metrics["error_rate_percent"],
+            "avg_response_time_ms": metrics["avg_response_time_ms"],
         })
 
     recent = []

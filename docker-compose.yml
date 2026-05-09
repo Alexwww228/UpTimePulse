@@ -83,7 +83,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-uptimepulse}
       POSTGRES_USER: ${POSTGRES_USER:-uptimepulse}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-uptimepulse}
-      SCAN_INTERVAL_SECONDS: ${SCAN_INTERVAL_SECONDS:-60}
+      SCAN_INTERVAL_SECONDS: ${SCAN_INTERVAL_SECONDS:-10}
     volumes:
       - .:/app
       - static_volume:/app/staticfiles
