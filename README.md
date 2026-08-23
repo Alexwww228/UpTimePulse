@@ -1,91 +1,196 @@
 # UptimePulse
 
-UptimePulse - кроссплатформенный ИТ-сервис мониторинга доступности ресурсов для курсовой работы:
-"Проектирование процессов эксплуатации ИТ-сервиса UptimePulse (мониторинг доступности ресурсов)".
+**UptimePulse is a self-hosted infrastructure monitoring service for tracking resource availability, response time, and error rates.**
 
-Проект реализован на Django с контейнеризацией через Docker и включает:
-- ролевую модель пользователей (Admin, DevOps, Viewer);
-- управление инфраструктурными активами (CRUD);
-- логирование проверок доступности;
-- dashboard с метриками uptime, average response time и error rate;
-- management-команду для пакетного мониторинга;
-- CI-конвейер GitHub Actions.
+The service periodically checks registered infrastructure assets, stores monitoring results, and provides a dashboard for analyzing availability and performance.
 
-## 1. Архитектура
+Built with **Django, PostgreSQL, Nginx, Gunicorn, Docker, and GitHub Actions**.
 
-Сервис разворачивается в Docker-сети и состоит из 3 компонентов:
-- `web` - Nginx (reverse proxy, раздача static/media);
-- `app` - Django + Gunicorn (бизнес-логика и UI);
-- `db` - PostgreSQL (хранение данных мониторинга и пользователей).
+> Originally developed as a university coursework project focused on designing operational processes for an IT monitoring service.
 
-Сценарий обработки запроса:
-1. Клиент обращается к `web` на `localhost:8001`.
-2. Nginx отдает `/static` и `/media` напрямую, остальные запросы проксирует в `app`.
-3. Django обрабатывает запрос, обращается к PostgreSQL (`db`) и возвращает результат.
+---
 
-## 2. Функциональные возможности
+## Features
 
-### 2.1 Аутентификация и профили
-- Регистрация через пользовательскую форму.
-- Вход/выход через стандартные механизмы Django auth.
-- Профиль пользователя с аватаром и ролью.
+* 🔐 **Authentication & role-based access control**
 
-### 2.2 Роли и доступ
-- `Admin`: полный доступ к созданию/изменению/удалению ресурсов.
-- `DevOps`: доступ к управлению ресурсами и эксплуатационным операциям.
-- `Viewer`: только просмотр dashboard и списков.
+  * `Admin` — full access to infrastructure assets
+  * `DevOps` — infrastructure management and operational access
+  * `Viewer` — read-only access to monitoring data
 
-Ограничения реализованы на уровне view через декоратор `role_required`.
+* 🖥️ **Infrastructure asset management**
 
-### 2.3 Управление ресурсами
-Модель `InfrastructureAsset`:
-- название сервиса;
-- URL;
-- текущий статус (`UP`, `DOWN`, `UNKNOWN`);
-- владелец;
-- флаг активности;
-- интервал проверки;
-- время последней проверки.
+  * Create, update, and delete monitored resources
+  * Configure monitoring intervals
+  * Track resource ownership and current status
 
-### 2.4 Мониторинг
-Сервис `monitoring/services.py` выполняет HTTP-проверки через `requests`, фиксирует:
-- успешность проверки;
-- HTTP-код ответа;
-- время отклика в миллисекундах;
-- timestamp события.
+* 📡 **Availability monitoring**
 
-Команда запуска мониторинга:
+  * HTTP health checks
+  * HTTP status code tracking
+  * Response time measurement
+  * Monitoring event history
+
+* 📊 **Monitoring dashboard**
+
+  * Overall uptime
+  * Error rate
+  * Average response time
+  * Total resources and checks
+  * Recent monitoring events
+  * Per-resource statistics
+
+* 🐳 **Containerized deployment**
+
+  * Docker Compose
+  * Nginx reverse proxy
+  * Gunicorn application server
+  * PostgreSQL database
+
+* ⚙️ **Automation**
+
+  * Django management command for batch monitoring
+  * GitHub Actions CI pipeline
+  * Automated tests and Docker image builds
+
+* 🔒 **Security**
+
+  * Django password hashing
+  * CSRF protection
+  * Role-based access control
+  * Owner-based object filtering
+  * Environment-based secret configuration
+  * `HttpOnly` session and CSRF cookies
+
+---
+
+## Architecture
+
+UptimePulse consists of three main services running inside a Docker network:
+
+```text
+                    ┌─────────────┐
+                    │   Client    │
+                    └──────┬──────┘
+                           │
+                           ▼
+                    ┌─────────────┐
+                    │    Nginx    │
+                    │Reverse Proxy│
+                    └──────┬──────┘
+                           │
+                           ▼
+                    ┌─────────────┐
+                    │   Django    │
+                    │   Gunicorn  │
+                    └──────┬──────┘
+                           │
+                           ▼
+                    ┌─────────────┐
+                    │ PostgreSQL  │
+                    └─────────────┘
+```
+
+### Request flow
+
+1. The client sends a request to the Nginx container.
+2. Nginx serves static and media files directly.
+3. Application requests are proxied to Django/Gunicorn.
+4. Django processes the request and interacts with PostgreSQL.
+5. The response is returned through Nginx.
+
+---
+
+## Monitoring Architecture
+
+Monitoring checks are performed by a dedicated service layer and can be triggered through the Django management command:
+
+```text
+┌──────────────────────┐
+│  manage.py scan      │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Monitoring Service   │
+└──────────┬───────────┘
+           │
+           │ HTTP checks
+           ▼
+   ┌───────┼────────┐
+   ▼       ▼        ▼
+Service A Service B Service C
+   │       │        │
+   └───────┼────────┘
+           ▼
+     PostgreSQL
+```
+
+Only active assets (`is_active=True`) are included in monitoring runs.
+
+For every check, UptimePulse records:
+
+* check success or failure;
+* HTTP response status;
+* response time in milliseconds;
+* event timestamp.
+
+Run a monitoring scan with:
+
 ```bash
 python manage.py scan
 ```
 
-Проверяются только активные ресурсы (`is_active=True`).
+---
 
-### 2.5 Dashboard
-Отображает:
-- общее число ресурсов;
-- общее число проверок;
-- `Uptime %`;
-- `Error Rate %`;
-- среднее время отклика;
-- последние события мониторинга;
-- агрегированные метрики по каждому ресурсу.
+## Dashboard
 
-## 3. Структура проекта
+The dashboard provides an overview of the current monitoring state.
+
+Tracked metrics include:
+
+| Metric                    | Description                           |
+| ------------------------- | ------------------------------------- |
+| **Uptime**                | Percentage of successful checks       |
+| **Error Rate**            | Percentage of failed checks           |
+| **Average Response Time** | Mean HTTP response time               |
+| **Total Resources**       | Number of registered assets           |
+| **Total Checks**          | Number of performed monitoring checks |
+| **Recent Events**         | Latest monitoring results             |
+
+---
+
+## Role-Based Access Control
+
+UptimePulse uses three application roles:
+
+### Admin
+
+Full access to infrastructure assets and monitoring data.
+
+### DevOps
+
+Can manage infrastructure assets and perform operational tasks.
+
+### Viewer
+
+Read-only access to dashboards and monitoring information.
+
+Access restrictions are implemented at the application layer using a reusable `role_required` decorator.
+
+---
+
+## Project Structure
 
 ```text
 .
-├── .github/workflows/ci.yml
-├── Dockerfile
-├── docker-compose.yml
-├── nginx/default.conf
-├── manage.py
-├── requirements.txt
-├── uptimepulse/
-│   ├── settings.py
-│   ├── urls.py
-│   ├── wsgi.py
-│   └── asgi.py
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+│
+├── nginx/
+│   └── default.conf
+│
 ├── monitoring/
 │   ├── models.py
 │   ├── views.py
@@ -93,96 +198,224 @@ python manage.py scan
 │   ├── services.py
 │   ├── permissions.py
 │   ├── tests.py
-│   └── management/commands/scan.py
-└── templates/
+│   └── management/
+│       └── commands/
+│           └── scan.py
+│
+├── templates/
+│
+├── uptimepulse/
+│   ├── settings.py
+│   ├── urls.py
+│   ├── wsgi.py
+│   └── asgi.py
+│
+├── Dockerfile
+├── docker-compose.yml
+├── manage.py
+└── requirements.txt
 ```
 
-## 4. Быстрый старт (Docker only)
+---
 
-### 4.1 macOS (Bash)
+## Tech Stack
+
+**Backend**
+
+* Python
+* Django
+* Gunicorn
+
+**Database**
+
+* PostgreSQL
+
+**Infrastructure**
+
+* Docker
+* Docker Compose
+* Nginx
+
+**Testing & CI**
+
+* Django Test Framework
+* GitHub Actions
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+* Docker
+* Docker Compose
+
+No local Python or PostgreSQL installation is required.
+
+### macOS / Linux
+
 ```bash
 cp .env.example .env
+
 docker compose up --build -d
+
 docker compose exec app python manage.py createsuperuser
+
 docker compose exec app python manage.py scan
-docker compose logs -f app web db
 ```
 
-### 4.2 Windows (PowerShell)
+### Windows PowerShell
+
 ```powershell
 Copy-Item .env.example .env
+
 docker compose up --build -d
+
 docker compose exec app python manage.py createsuperuser
+
 docker compose exec app python manage.py scan
-docker compose logs -f app web db
 ```
 
-Приложение доступно по адресу:
-`http://localhost:8001`
+The application will be available at:
+
+```text
+http://localhost:8001
+```
 
 Health endpoint:
-`http://localhost:8001/health/`
 
-## 5. Эксплуатационные команды
+```text
+http://localhost:8001/health/
+```
 
-Запуск разовой проверки:
+---
+
+## Operational Commands
+
+### Run monitoring
+
 ```bash
 docker compose exec app python manage.py scan
 ```
 
-Запуск тестов:
+### Run tests
+
 ```bash
 docker compose exec app python manage.py test
 ```
 
-Остановка:
+### View logs
+
+```bash
+docker compose logs -f app web db
+```
+
+### Stop services
+
 ```bash
 docker compose down
 ```
 
-Полная очистка с volumes:
+### Remove services and volumes
+
 ```bash
 docker compose down -v
 ```
 
-## 6. CI/CD
+---
 
-В проекте настроен GitHub Actions workflow `.github/workflows/ci.yml`:
-1. Установка Python 3.11.
-2. Установка зависимостей.
-3. Миграции.
-4. Unit-тесты (`manage.py test`).
-5. Проверка сборки Docker-образа.
+## CI Pipeline
 
-Это обеспечивает контроль качества и готовность к непрерывной поставке.
+UptimePulse uses **GitHub Actions** for continuous integration.
 
-## 7. Безопасность
+The CI pipeline performs the following steps:
 
-Реализованы базовые меры:
-- хеширование паролей встроенными средствами Django;
-- CSRF-защита форм;
-- role-based access control (RBAC);
-- фильтрация объектов по владельцу;
-- конфигурация секретов через переменные окружения;
-- `HttpOnly` для session/csrf cookies.
+1. Sets up Python 3.11.
+2. Installs project dependencies.
+3. Applies database migrations.
+4. Runs the Django test suite.
+5. Builds the Docker image.
 
-## 8. Тестирование
+This ensures that changes are automatically tested and the application remains buildable.
 
-Тестовые сценарии включают:
-- запрет CRUD для роли Viewer;
-- доступ DevOps к созданию ресурсов;
-- корректность расчета метрик (`uptime`, `error_rate`, `avg_response`);
-- доступность health endpoint.
+---
 
-## 9. Переменные окружения
+## Testing
 
-Пример в `.env.example`:
-- `DJANGO_SECRET_KEY`
-- `DJANGO_DEBUG`
-- `DJANGO_ALLOWED_HOSTS`
-- `POSTGRES_DB`
-- `POSTGRES_USER`
-- `POSTGRES_PASSWORD`
+The test suite covers core application functionality, including:
 
-Дополнительно для CI:
-- `USE_SQLITE=1` (переключение БД на SQLite для быстрых тестов без PostgreSQL).
+* role-based access restrictions;
+* CRUD permissions for different roles;
+* infrastructure asset ownership;
+* uptime calculation;
+* error-rate calculation;
+* average response-time calculation;
+* health endpoint availability.
+
+Run the complete test suite with:
+
+```bash
+docker compose exec app python manage.py test
+```
+
+---
+
+## Configuration
+
+Configuration is provided through environment variables.
+
+Example `.env`:
+
+```env
+DJANGO_SECRET_KEY=your-secret-key
+DJANGO_DEBUG=0
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+
+POSTGRES_DB=uptimepulse
+POSTGRES_USER=uptimepulse
+POSTGRES_PASSWORD=your-password
+```
+
+For CI, the application can use SQLite:
+
+```env
+USE_SQLITE=1
+```
+
+This allows tests to run without requiring a PostgreSQL service.
+
+---
+
+## Security
+
+UptimePulse includes several application-level security measures:
+
+* password hashing through Django's authentication system;
+* CSRF protection;
+* role-based access control;
+* owner-based object filtering;
+* secrets supplied through environment variables;
+* `HttpOnly` session and CSRF cookies.
+
+Production deployments should additionally configure HTTPS, secure cookies, restricted allowed hosts, and production-grade secret management.
+
+---
+
+## Project Goals
+
+The project was designed to explore practical aspects of building and operating a containerized web service, including:
+
+* backend application architecture;
+* infrastructure monitoring;
+* authentication and authorization;
+* relational data modeling;
+* containerized deployment;
+* reverse proxy configuration;
+* automated testing;
+* continuous integration.
+
+---
+
+## License
+
+This project is intended for educational and portfolio purposes.
